@@ -1,11 +1,12 @@
 #include <Arduino.h>
+
 #include <driver/i2s.h>
 #include <FS.h>
 #include <SD.h>
 #include <SPI.h>
 
 // --- SDカードのピン設定 ---
-#define SD_CS_PIN 5
+#define SD_CS_PIN 5 
 
 // --- GPIOのピン設定 ---
 const int KIRITSU_PIN = 22;
@@ -25,11 +26,17 @@ const float VOLUME = 1.0;
 File kiritsuFile;
 File kiwotsukeFile;
 File reiFile;
+File zeijakuFile;
 
 // ボタンの前の状態を記憶するための変数
 int lastKiritsuState = LOW;
 int lastKiwotsukeState = LOW;
 int lastReiState = LOW;
+
+// ボタンが最後に押された時刻を記録する変数
+unsigned long lastKiritsuPressTime = 0;
+unsigned long lastKiwotsukePressTime = 0;
+const unsigned long comboTimeout = 200; // 連続押しのタイムアウト（ミリ秒）
 
 
 /**
@@ -110,8 +117,9 @@ void setup() {
   kiritsuFile = SD.open("/commands/kiritsu.raw");
   kiwotsukeFile = SD.open("/commands/kiwotsuke.raw");
   reiFile = SD.open("/commands/rei.raw");
+  zeijakuFile = SD.open("/commands/zeijaku.raw");
 
-  if (!kiritsuFile || !kiwotsukeFile || !reiFile) {
+  if (!kiritsuFile || !kiwotsukeFile || !reiFile || !zeijakuFile) {
     Serial.println("Couldn't open file.");
     while (1);
   }
@@ -128,22 +136,49 @@ void loop() {
   int currentKiwotsukeState = digitalRead(KIWOTSUKE_PIN);
   int currentReiState = digitalRead(REI_PIN);
 
-  // 「起立」ボタンが押された瞬間か？ (LOWからHIGHに変わった時)
-  if (currentKiritsuState == HIGH && lastKiritsuState == LOW) {
-    Serial.println("KIRITSU Pressed. Starting...");
-    playFile(kiritsuFile);
+  unsigned long currentTime = millis();
+
+  // ボタンが押された瞬間を検出 (LOWからHIGHに変わった時)
+  bool kiritsuPressed = (currentKiritsuState == HIGH && lastKiritsuState == LOW);
+  bool kiwotsukePressed = (currentKiwotsukeState == HIGH && lastKiwotsukeState == LOW);
+  bool reiPressed = (currentReiState == HIGH && lastReiState == LOW);
+
+  if (kiritsuPressed) {
+    if (currentTime - lastKiwotsukePressTime < comboTimeout) {
+      Serial.println("ZEIJAKU! Starting...");
+      playFile(zeijakuFile);
+      lastKiwotsukePressTime = 0; // 誤検知を防ぐためにリセット
+    } else {
+      lastKiritsuPressTime = currentTime;
+    }
   }
 
-  // 「気をつけ」ボタンが押された瞬間か？
-  if (currentKiwotsukeState == HIGH && lastKiwotsukeState == LOW) {
-    Serial.println("KIWOTSUKE Pressed. Starting...");
-    playFile(kiwotsukeFile);
+  if (kiwotsukePressed) {
+    if (currentTime - lastKiritsuPressTime < comboTimeout) {
+      Serial.println("ZEIJAKU! Starting...");
+      playFile(zeijakuFile);
+      lastKiritsuPressTime = 0; // 誤検知を防ぐためにリセット
+    } else {
+      lastKiwotsukePressTime = currentTime;
+    }
   }
 
-  // 「礼」ボタンが押された瞬間か？
-  if (currentReiState == HIGH && lastReiState == LOW) {
+  // 「礼」ボタンが押された
+  if (reiPressed) {
     Serial.println("Rei Pressed. Starting...");
     playFile(reiFile);
+  }
+
+  // 単独で押されたボタンの再生処理
+  if (lastKiritsuPressTime != 0 && currentTime - lastKiritsuPressTime >= comboTimeout) {
+    Serial.println("KIRITSU Pressed. Starting...");
+    playFile(kiritsuFile);
+    lastKiritsuPressTime = 0; // 再生後はリセット
+  }
+  if (lastKiwotsukePressTime != 0 && currentTime - lastKiwotsukePressTime >= comboTimeout) {
+    Serial.println("KIWOTSUKE Pressed. Starting...");
+    playFile(kiwotsukeFile);
+    lastKiwotsukePressTime = 0; // 再生後はリセット
   }
 
   // 現在のボタン状態を「前の状態」として保存する

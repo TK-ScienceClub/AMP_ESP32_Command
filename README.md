@@ -2,8 +2,12 @@
 
 ## 機能
 SDカードにcommandsファイルをつくり、その中にkiritsu.raw, kiwotsuke.raw, rei.rawの3つのファイルをいれる。
-再生したい音声をWAVファイルにおさめておき、Audacityで44100Hz, Stereo, Unsigned 8 bitでraw形式に出力した。
+
+再生したい音声をWAVファイルにして用意しておき、Audacityで44100Hz, Stereo, Unsigned 8 bitでraw形式に出力した。
+
 3つのボタンを配線して、そのボタンが押されたらそれぞれの音声が再生される仕組みになっている。
+
 TPA2006というアンプキットを用いた。秋月電子で購入可能である。
 
-
+## 配線
+- ESP32-WROOM-32Eを使用
