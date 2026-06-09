@@ -6,7 +6,7 @@
 #include <SPI.h>
 
 // --- SDカードのピン設定 ---
-#define SD_CS_PIN 5
+#define SD_CS_PIN 5 
 
 // --- GPIOのピン設定 ---
 const int KIRITSU_PIN = 22;
